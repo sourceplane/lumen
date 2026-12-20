@@ -1,5 +1,11 @@
 # lumen
 
+<!-- orunbase:about:start -->
+> **An [Orunbase](https://orunbase.com) baseline.** Orunbase is the foundation for your software factory. Each baseline is a well-architected starting point for one stack and its business logic. Its standards, guardrails and pipelines are written down as intent with [orun](https://github.com/sourceplane/orun), platform discipline as code. Coding agents do their best work with full context and clear guardrails, so here they get both and move freely within your platform's standards.
+>
+> **[Build lumen on Orunbase →](https://orunbase.com/baselines/lumen/)** · [Browse all baselines](https://orunbase.com/baselines/) · [orun docs](https://orun.dev/)
+<!-- orunbase:about:end -->
+
 Reusable Cloudflare + Supabase multi-tenant SaaS starter, built as an
 [Orun](https://github.com/sourceplane/orun) component-native desired-state repo. Identity,
 organizations, projects, RBAC, audit, metering, billing, webhooks, and
