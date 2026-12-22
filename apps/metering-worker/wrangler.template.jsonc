@@ -13,18 +13,32 @@
   "vars": {
     "ENVIRONMENT": "local"
   },
-  // Cron budget (free plan: 5 triggers per ACCOUNT, across every worker AND
-  // every environment). Triggers are declared per-environment, in `prod` only:
-  // a top-level `triggers` block is inherited by stage and prod alike, which is
-  // what put this account at 6/5. See specs/profiles/free-tier.md.
+  // Scheduled-job clock (packages/contracts/src/ticker.ts): a Durable Object
+  // alarm, not a cron trigger, so the job costs none of the account's five.
+  // Durable Object bindings are not inherited, so each environment repeats it.
+  "durable_objects": {
+    "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+  },
+  "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
   "env": {
     "dev": {
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+      },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
       "vars": {
         "ENVIRONMENT": "dev"
       }
     },
     "stage": {
       "workers_dev": false,
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+      },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
+      // No cron triggers: the job runs on TickerDO's alarm. The empty list is
+      // explicit so a deploy removes triggers an older version declared.
+      "triggers": { "crons": [] },
       "vars": {
         "ENVIRONMENT": "stage"
       },
@@ -47,10 +61,13 @@
     },
     "prod": {
       "workers_dev": false,
-      // Usage rollup materialization, hourly at :05.
-      "triggers": {
-        "crons": ["5 * * * *"]
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
       },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
+      // No cron triggers: the job runs on TickerDO's alarm. The empty list is
+      // explicit so a deploy removes triggers an older version declared.
+      "triggers": { "crons": [] },
       "vars": {
         "ENVIRONMENT": "prod"
       },

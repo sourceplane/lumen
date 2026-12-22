@@ -30,15 +30,25 @@ const FREE_PLAN = {
 } as const;
 
 /**
- * Cron slots deliberately left unspent. Spending one is a real decision about
- * a shared account resource, so it should be a visible edit to this number and
- * to the profile spec — not something a new component quietly absorbs.
+ * Cron slots this product may spend: none. Its scheduled jobs run on Durable
+ * Object alarms (packages/contracts/src/ticker.ts), so all five of the
+ * account's triggers stay free for the other products that share it. Spending
+ * one is a real decision about a shared account resource, so it should be a
+ * visible edit to this number and to the profile spec.
  */
-const RESERVED_CRON_SLOTS = 2;
+const CRON_SLOTS_SPENT = 0;
+
+/** The job Workers whose schedule is a TickerDO alarm, and the jobs they run. */
+const TICKER_WORKERS = ["integrations-worker", "metering-worker", "webhooks-worker"] as const;
+
+interface DurableObjectsBlock {
+  bindings?: Array<{ name: string; class_name: string }>;
+}
 
 interface WranglerConfig {
   triggers?: { crons?: string[] };
-  env?: Record<string, { triggers?: { crons?: string[] } }>;
+  durable_objects?: DurableObjectsBlock;
+  env?: Record<string, { triggers?: { crons?: string[] }; durable_objects?: DurableObjectsBlock }>;
 }
 
 interface Deployment {
@@ -161,15 +171,44 @@ describe("cron triggers (free plan: 5 per account)", () => {
   it("spends exactly the budget the profile documents", () => {
     // Itemised rather than counted, so a failure names which jobs are
     // competing for the account's slots.
-    expect(charged).toEqual([
-      "integrations-worker · prod: * * * * *",
-      "metering-worker · prod: 5 * * * *",
-      "webhooks-worker · prod: * * * * *",
-    ]);
+    expect(charged).toEqual([]);
+    expect(charged.length).toBe(CRON_SLOTS_SPENT);
   });
 
-  it("stays inside the account limit, with the reserved slots intact", () => {
-    expect(charged.length).toBeLessThanOrEqual(FREE_PLAN.cronTriggers - RESERVED_CRON_SLOTS);
+  it("stays inside the account limit", () => {
+    expect(charged.length).toBeLessThanOrEqual(FREE_PLAN.cronTriggers);
+  });
+});
+
+describe("scheduled jobs run on alarms, not cron triggers", () => {
+  // A job Worker that loses its TICKER binding in an environment silently
+  // stops running its job there: nothing else schedules it.
+  it("binds TickerDO as TICKER in every environment that deploys", () => {
+    const missing: string[] = [];
+    for (const component of TICKER_WORKERS) {
+      const config = wranglerFor(component);
+      const environments = DEPLOYED.filter((d) => d.component === component).map((d) => d.environment);
+      expect(environments.length).toBeGreaterThan(0);
+      for (const environment of environments) {
+        const bindings = config?.env?.[environment]?.durable_objects?.bindings ?? [];
+        if (!bindings.some((b) => b.name === "TICKER" && b.class_name === "TickerDO")) {
+          missing.push(`${component} · ${environment}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it("clears the cron triggers an older version declared, in every deployed environment", () => {
+    const notCleared: string[] = [];
+    for (const component of TICKER_WORKERS) {
+      const config = wranglerFor(component);
+      for (const { environment } of DEPLOYED.filter((d) => d.component === component)) {
+        const crons = config?.env?.[environment]?.triggers?.crons;
+        if (!Array.isArray(crons) || crons.length !== 0) notCleared.push(`${component} · ${environment}`);
+      }
+    }
+    expect(notCleared).toEqual([]);
   });
 });
 
