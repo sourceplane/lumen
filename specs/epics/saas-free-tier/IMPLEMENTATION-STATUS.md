@@ -11,9 +11,18 @@ things that turned out to be untrue.
 | FT3 | ⚠️ Re-scoped | CPU is unmeasurable inside a Worker by design; hop count and wall time remain implementable. | #101 |
 | FT4 | ✅ Closed | Not implemented, and should not be: cross-request reuse is runtime-forbidden and was already tried and reverted. | #103 |
 | FT5 | ✅ Shipped | 2296 → 1880 KiB via minify; 61% of the cap, guarded at 2400 KiB in the console's build lane. | #102 |
+| FP1 (orun-cloud) | ✅ In this PR | Scheduled jobs move from cron triggers to one Durable Object alarm per job worker: the fleet spends 0 of the account's 5 triggers and stage runs its jobs again. `FREE_TIER` is `"true"` in every template. From orun-cloud's `saas-baselines-free-plan` epic. | — |
 | FT6 | ⛔ Gated | Monolith mode. Entry condition is Cloudflare CPU telemetry — not FT3, which cannot produce it. | — |
 
 ## Notes
+
+- **2026-12-22: the jobs leave cron triggers (orun-cloud FP1).** 3 of 5 let
+  Lumen deploy alone, but a free account holding Lumen and any other product
+  with a scheduled job was over the limit, and stage never ran its jobs. Each
+  job worker now has a `TickerDO` whose alarm runs that worker's own pass — the
+  per-worker shape the fan-out note below asks for — started by api-edge after
+  each deploy. `FREE_TIER` flipped to on in every template so a fresh deploy
+  into a free account fits the 50-subrequest ceiling without an edit.
 
 - **2026-08-20: the cron ceiling was arithmetic, not capacity.** The account was
   at 6 triggers against a limit of 5 because a top-level `triggers` block is

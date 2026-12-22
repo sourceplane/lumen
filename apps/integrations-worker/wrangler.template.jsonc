@@ -13,25 +13,40 @@
   "vars": {
     // Free-tier profile (specs/profiles/free-tier.md): "true" shrinks each
     // scheduled pass to fit the Workers Free plan's 10ms CPU / 50-subrequest
-    // invocation ceiling. Default "false" = the paid baseline.
-    "FREE_TIER": "false",
+    // invocation ceiling. On by default so the baseline runs on a free account;
+    // "false" lets a Workers Paid account drain bigger batches.
+    "FREE_TIER": "true",
     "ENVIRONMENT": "local"
   },
-  // Cron budget (free plan: 5 triggers per ACCOUNT, across every worker AND
-  // every environment). Triggers are declared per-environment, in `prod` only:
-  // a top-level `triggers` block is inherited by stage and prod alike, which is
-  // what put this account at 6/5. See specs/profiles/free-tier.md.
+  // Scheduled-job clock (packages/contracts/src/ticker.ts): a Durable Object
+  // alarm, not a cron trigger, so the job costs none of the account's five.
+  // Durable Object bindings are not inherited, so each environment repeats it.
+  "durable_objects": {
+    "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+  },
+  "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
   "env": {
     "dev": {
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+      },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
       "vars": {
-        "FREE_TIER": "false",
+        "FREE_TIER": "true",
         "ENVIRONMENT": "dev"
       }
     },
     "stage": {
       "workers_dev": false,
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
+      },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
+      // No cron triggers: the job runs on TickerDO's alarm. The empty list is
+      // explicit so a deploy removes triggers an older version declared.
+      "triggers": { "crons": [] },
       "vars": {
-        "FREE_TIER": "false",
+        "FREE_TIER": "true",
         "ENVIRONMENT": "stage"
         // Secrets (set via `wrangler secret put <NAME> --env stage` once the
         // GitHub App for stage is registered — saas-integrations D1):
@@ -66,13 +81,15 @@
     },
     "prod": {
       "workers_dev": false,
-      // Inbox drain (IG2): attribute -> normalize -> emit, every minute --
-      // same cadence as the outbound webhooks dispatcher.
-      "triggers": {
-        "crons": ["* * * * *"]
+      "durable_objects": {
+        "bindings": [{ "name": "TICKER", "class_name": "TickerDO" }]
       },
+      "migrations": [{ "tag": "ticker-v1", "new_sqlite_classes": ["TickerDO"] }],
+      // No cron triggers: the job runs on TickerDO's alarm. The empty list is
+      // explicit so a deploy removes triggers an older version declared.
+      "triggers": { "crons": [] },
       "vars": {
-        "FREE_TIER": "false",
+        "FREE_TIER": "true",
         "ENVIRONMENT": "prod"
         // Secrets: same set as stage, via `wrangler secret put <NAME> --env prod`
       },

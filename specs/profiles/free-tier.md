@@ -1,6 +1,6 @@
 # Profile: Free Tier (Cloudflare Workers Free plan)
 
-Status: Implemented (budgets + cron topology) · Owner: platform · Switch: `FREE_TIER`
+Status: Implemented (budgets + alarm-driven jobs, `FREE_TIER` on by default) · Owner: platform · Switch: `FREE_TIER`
 Epic: [`saas-free-tier`](../epics/saas-free-tier/) — FT0 shipped; FT1–FT6 planned
 
 The **Free Tier** profile runs Lumen on a Cloudflare account with no Workers
@@ -15,12 +15,15 @@ fits inside the free plan's ceilings.
   much of its backlog one pass claims. Every job already resumes from a cursor
   or a retry schedule, so a smaller batch drains the same queue over more
   minutes rather than dropping work.
-- **One switch.** Runtime behaviour keys off `FREE_TIER`, which defaults to
-  *off* in code — the paid baseline is the safe default and the profile is
-  strictly opt-in.
-- **The cron topology is unconditional.** Declaring crons per-environment
-  instead of at the top level is strictly better on either plan, so it is not
-  behind the flag.
+- **One switch.** Runtime behaviour keys off `FREE_TIER`. The code reads a
+  missing value as *off*, but every committed wrangler template sets it to
+  `"true"` (2026-12-22, orun-cloud `saas-baselines-free-plan` FP1): a baseline
+  has to deploy into a free account and work there, and the only cost on a paid
+  account is smaller batches per pass. A Workers Paid account can set it back
+  to `"false"`.
+- **No cron triggers.** The scheduled jobs run on Durable Object alarms, so the
+  product spends none of the account's five triggers. This is strictly better
+  on either plan, so it is not behind the flag.
 
 ## The limits that actually bind
 
@@ -29,7 +32,7 @@ Measured against the [Workers limits][limits] and [pricing][pricing] docs.
 | Limit | Free | Paid | Bites Lumen |
 |---|---|---|---|
 | **CPU per invocation** | **10 ms** | 30 s (→5 min) | **Yes — the hard constraint.** See below |
-| Cron triggers **per account** | 5 | 250 | Yes — 3 jobs × 2 envs was 6; now 3 |
+| Cron triggers **per account** | 5 | 250 | No longer — 3 jobs × 2 envs was 6, then 3 on prod only; now 0 (alarms) |
 | Subrequests per invocation | 50 | 10,000 | Yes — one outbound fetch per delivery; each binding hop also spends one |
 | Requests | 100k/day, then error 1027 | unmetered | No — ~4.3k/day of crons at 1/min |
 | Worker size | 3 MB gzip | 10 MB | **Only for the console** — 1880 KiB gzipped, 61% of the cap. Domain workers are 27–40 KiB |
@@ -87,9 +90,9 @@ scheduled passes are unbounded on the paid baseline.
 `metering-worker` needs no switch: its pass materializes exactly two fixed
 windows with database-side aggregation, so it is bounded on either plan.
 
-**To enable:** set `FREE_TIER` to `"true"` in the environment's `vars` block,
-re-render the config and redeploy. **To restore the paid baseline:** set it back
-to `"false"`. Nothing else changes.
+**On by default:** every environment's `vars` block sets `FREE_TIER` to
+`"true"`. **On Workers Paid, for bigger batches:** set it to `"false"`,
+re-render the config and redeploy. Nothing else changes.
 
 ### What the switch changes
 
@@ -110,28 +113,55 @@ budget: whatever dispatch spends, the retry sweep no longer has
 advance the dispatch cursor, so subscribers it did not reach reclaim the event
 next tick rather than losing it.
 
-## The cron budget
+## The cron budget: none
 
 The free plan allows **5 cron triggers per account** — across every worker *and*
-every environment. A top-level `triggers` block in a wrangler config is
-inherited by every named environment, so one declaration costs one trigger per
-deployed environment. Three declarations across a stage + prod fleet is six
-triggers, which is what produced
+every environment, and across every product that shares the account. A
+top-level `triggers` block in a wrangler config is inherited by every named
+environment, so one declaration costs one trigger per deployed environment.
+Three declarations across a stage + prod fleet was six, which produced
 
 ```
 This account has reached the Workers Free limit of 5 cron triggers per account
 ```
 
-Crons are therefore declared **inside `env.prod` only**:
+The first fix (FT0) declared the crons in `env.prod` only: 3 of 5. That let
+Lumen deploy alone, but not beside a second product with jobs, and it left
+stage with no background jobs at all. Since FP1 the jobs run on **Durable
+Object alarms** and the fleet spends **no** triggers:
 
-| Worker | Cron | Job |
+| Worker | Clock | Job |
 |---|---|---|
-| `webhooks-worker` | `* * * * *` | Outbound dispatch + retry sweep |
-| `integrations-worker` | `* * * * *` | Inbox drain: attribute → normalize → emit |
-| `metering-worker` | `5 * * * *` | Usage rollup materialization |
+| `webhooks-worker` | `TickerDO`, every minute | Outbound dispatch + retry sweep |
+| `integrations-worker` | `TickerDO`, every minute | Inbox drain: attribute → normalize → emit |
+| `metering-worker` | `TickerDO`, hourly at :05 | Usage rollup materialization |
 
-**3 of 5 spent, 2 reserved.** `tests/platform-limits` prices the deployed set
-and fails CI if that arithmetic breaks.
+How it works (`packages/contracts/src/ticker.ts`, each worker's `src/ticker.ts`):
+
+- **One ticker per worker, running that worker's own job.** Not one ticker
+  calling the three over service bindings: CPU is summed across a binding
+  chain, so that would put all three jobs inside one 10 ms budget.
+- **The next alarm is set before the job runs**, so a job that throws or is
+  killed for CPU cannot stop the chain. A failure is logged as
+  `ticker.run_failed`, never rethrown (a rejected alarm is retried by the
+  runtime, which would run the job twice).
+- **Started by api-edge.** Each job worker answers `POST /internal/ticker/ensure`
+  (service-binding only; `workers_dev` is off). api-edge calls it on the three
+  job workers at most once per isolate every 10 minutes, after the response
+  (`apps/api-edge/src/tickers.ts`). The deploy's verify hits api-edge's
+  `/health`, so a new deploy starts the clocks, and a lost chain is restarted
+  within minutes of the next request. An alarm survives redeploys.
+- **Every environment that deploys runs its jobs**, stage included.
+- **Each config sets `"triggers": { "crons": [] }`** in stage and prod, so a
+  deploy over an older version removes the triggers it declared.
+- **Cost:** one `setAlarm` (one Durable Object row written) per run — about
+  2,900 rows a day per environment for the two every-minute jobs, of the
+  100,000 the free plan allows. The scheduled passes cost about 2,900 requests
+  a day per environment, as the crons did.
+
+Each worker keeps its `scheduled()` handler, calling the same pass, so a cron
+added on a paid account still works. Before adding a fourth job, give it a
+`TickerDO` the same way; do not spend a trigger.
 
 ### The profile does not require a single environment
 
@@ -142,7 +172,7 @@ deploy*. Measured from the repo, the current two-environment fleet costs
 
 | Per-account resource | Free plan | Spent | By |
 |---|---|---|---|
-| Cron triggers | 5 | **3** | `prod` only — stage carries none |
+| Cron triggers | 5 | **0** | jobs run on Durable Object alarms |
 | Worker scripts | 100 | **28** | 14 components × 2 environments |
 | Hyperdrive configs | 10 | **2** | one per environment |
 
@@ -150,11 +180,10 @@ Stage and prod together sit comfortably inside every per-account ceiling. What
 has to be concentrated in one environment is the *crons*, because a trigger is
 charged per deployed environment; nothing else in the fleet is close enough to
 its limit to care. A third environment would cost 14 more worker scripts and
-one more Hyperdrive config — still fine — and zero additional crons, as long as
-they stay declared in `prod`.
+one more Hyperdrive config — still fine — and zero additional crons.
 
-Spending the spare two is a deliberate decision to record here. Before spending
-one on a fourth job, prefer either of:
+This section predates FP1 and is kept for its reasoning. The options it weighed
+for a fourth job were:
 
 - **Fold it into an existing tick** — gate the work on the minute inside the
   `scheduled()` handler. Costs nothing.
@@ -168,10 +197,6 @@ the ticker and all three jobs inside a single 10 ms CPU budget.
 
 ## What the profile gives up
 
-- **Background jobs in stage.** Only `prod` carries crons. Stage still serves
-  requests and still accepts inbound webhooks; nothing dispatches or drains
-  them. Verifying delivery end-to-end is a prod-only exercise, or costs one of
-  the two spare slots.
 - **Latency on a backlog.** A 20-delivery ceiling at one pass per minute is
   1,200 deliveries/hour. Past that the queue grows; the cursor and retry
   schedule mean it drains rather than drops, but a spike takes longer to clear.
@@ -266,7 +291,9 @@ own milestone.
 
 `tests/platform-limits` (`@saas/platform-limits-tests`) reads the committed
 wrangler templates and `component.yaml` files and fails on: a top-level
-`triggers` block, crons declared outside `prod`, an account budget over any
+`triggers` block, crons declared outside `prod`, any cron trigger at all in the
+deployed set, a job worker missing its `TICKER` binding or its explicit empty
+`crons` list in an environment that deploys, an account budget over any
 free-plan ceiling, a worker with `minify` disabled, a
 component-level **required** `secretEnv` whose ref hard-codes an environment,
 or a per-environment `optionalSecretEnv` (a form orun silently drops). See its
