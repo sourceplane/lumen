@@ -538,6 +538,13 @@ modules:
   # deploy of every environment, for ever — so unlike tooling/bootstrap/, which
   # the phases run from `{{ .baseline.dir }}` and no product carries, this one
   # has to be placed.
+  # Also runs in the product, in the `plan` job of its ci.yml and in each
+  # Worker's verify lane.
+  - name: tooling-ci
+    mode: copy
+    source: baseline
+    from: tooling/ci
+    to: tooling/ci
   - name: tooling-deploy
     mode: copy
     source: baseline
@@ -961,7 +968,7 @@ phases:
       start:  'Creating the repository and its foundations.'
       done:   '{{ .inputs.githuborg }}/{{ .inputs.reponame }} has its foundations on main, branded as {{ .inputs.productname }}, in {{ .meta.elapsed }}.'
       failed: 'The repository did not get off the ground; the failing step says why.'
-    modules: [ai-deployment, ai-operations, discovery-roots, github-workflows, rebrand-values, root-agents, root-gitignore, root-intent, root-package-json, root-pnpm-lock, root-pnpm-workspace, root-readme, root-turbo, tooling-deploy, tooling-eslint, tooling-tsconfig, tooling-wire]
+    modules: [ai-deployment, ai-operations, discovery-roots, github-workflows, rebrand-values, root-agents, root-gitignore, root-intent, root-package-json, root-pnpm-lock, root-pnpm-workspace, root-readme, root-turbo, tooling-ci, tooling-deploy, tooling-eslint, tooling-tsconfig, tooling-wire]
     # THE PLATFORM MUST BE ABLE TO SEE THE REPOSITORY BEFORE IT EXISTS. Every
     # phase lands a pull request that files under its task, and the platform
     # learns of a PR only through the GitHub App installation on the account
@@ -1067,16 +1074,6 @@ phases:
         # landing. tooling/bootstrap/promotion.mjs.
         - id: promotion
           run: ["node", "{{ .baseline.dir }}/tooling/bootstrap/promotion.mjs", "--defer"]
-        # DEV'S VERIFY LANES STAY OFF MAIN UNTIL THE BOOTSTRAP IS DONE, for the
-        # same reason and by the same mechanism. Every merge to main re-verifies
-        # every component on the dev rung; during a bootstrap that proves
-        # nothing the pinned baseline's own CI did not, and it takes runner
-        # slots from the deploys (measured on the Cloudflare-only baseline:
-        # eight of eighteen lanes, leaving stage and prod five each). Deferred
-        # here, restored by 08-docs; pull requests keep their dev lanes
-        # throughout. tooling/bootstrap/dev-lanes.mjs.
-        - id: dev-lanes
-          run: ["node", "{{ .baseline.dir }}/tooling/bootstrap/dev-lanes.mjs", "--defer"]
         # Re-stage so `git ls-files` and `rebrand --verify` see the rewritten tree.
         - id: git-restage
           run: ["git", "add", "-A"]
@@ -1940,9 +1937,6 @@ phases:
         # redeploys nothing.
         - id: promotion
           run: ["node", "{{ .baseline.dir }}/tooling/bootstrap/promotion.mjs", "--restore"]
-        # And dev verifies every merge to main again (01-scaffold deferred it).
-        - id: dev-lanes
-          run: ["node", "{{ .baseline.dir }}/tooling/bootstrap/dev-lanes.mjs", "--restore"]
         - id: render
           narrate: 'ai/context/deployment.md is written from the live probes.'
           run: ["bash", "{{ .baseline.dir }}/hooks/render-deployment-docs.sh", ".", "{{ .inputs.orunWorkspace }}", "{{ .baseline.dir }}"]

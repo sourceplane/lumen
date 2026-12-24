@@ -28,12 +28,26 @@ spec:
         - mode: advisory
           when:
             triggerRef: github-pull-request
-    # Shared workspace packages this component BUNDLES. Declared so a change
-    # to one marks this component changed and redeploys it — without the
-    # edge, `orun plan --changed` keys on `path:` alone and a worker can run
-    # a months-old copy of a package that has since changed underneath it.
+    # The schema before the code that reads it, whenever both change at once.
+    # Said here, because an edge through another component holds only while
+    # that one is in the plan too.
+    - component: db-migrate
+      mode: enforced
+      modeRules:
+        - mode: advisory
+          when:
+            triggerRef: github-pull-request
+    # Shared workspace packages this component BUNDLES. `input: true` makes a
+    # change to one select this component and redeploy it. An edge without it
+    # only orders deploys, and the component would go on running the copy it was
+    # built with (tooling/ci/check-inputs.mjs fails the plan on a missing one).
     - component: contracts
+      input: true
     - component: db
+      input: true
+  # What writes its Wrangler file at deploy time.
+  change:
+    inputs: ["tooling/wire/**"]
   subscribe:
     environments:
       - name: dev
@@ -82,7 +96,8 @@ spec:
     wiringFixture: wiring.fixture.json
     installCommand: pnpm install --frozen-lockfile
     buildCommand: pnpm exec turbo run build --filter=@saas/admin-worker
-    typecheckCommand: pnpm exec turbo run typecheck --filter=@saas/admin-worker
+    # On a pull request it also has Wrangler check the stage and prod settings.
+    typecheckCommand: pnpm exec turbo run typecheck --filter=@saas/admin-worker && node ../../tooling/ci/dry-run.mjs
     dryRunCommand: pnpm exec wrangler deploy --dry-run --config wrangler.jsonc --env prod
     deployCommand: pnpm exec wrangler deploy --config wrangler.jsonc --env prod
     preDeployCommand: "echo 'No pre-deploy step configured.'"

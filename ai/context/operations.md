@@ -61,6 +61,24 @@ cloud link → `orun workspace use` selection.
    planned lane applied. Failed lanes are retried with
    `gh run rerun --failed` (the bootstrap's phases automate 3 resumes).
 
+What keeps it fast, and what each part must not lose:
+
+- **A change plans what contains it, and nothing else.** A component's own path,
+  its `change.inputs`, and the edges with `input: true` decide. An edge without
+  it only orders. `tooling/ci/check-inputs.mjs` stops the plan when a component
+  contains a package that it does not declare.
+- **A lockfile change reaches the packages whose libraries changed**, by
+  `tooling/ci/lockfile-reach.mjs`. Do not put the lockfile in a package's
+  `change.inputs`: each edit would then deploy every service.
+- **A pull request verifies a component once, in `dev`, and a merge does not
+  repeat it.** `tooling/ci/pull-request-lanes.mjs` takes out the stage and prod
+  jobs that repeat `dev`. Terraform and the migrations have no dev job and keep
+  theirs, and the dev job has Wrangler check a Worker's stage and prod settings
+  (`tooling/ci/dry-run.mjs`). A deploy that lacks a secret shows on `stage`.
+- **Packages have no stage or prod job**, because they deploy nowhere.
+- **The schema deploys before the code that reads it**, also when both change
+  at once: each worker with a database has an enforced edge to `db-migrate`.
+
 Caveats that matter:
 
 - A push that touches NO component files plans ZERO lanes — that run is

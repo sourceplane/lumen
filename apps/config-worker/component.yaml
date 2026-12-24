@@ -29,18 +29,32 @@ spec:
         - mode: advisory
           when:
             triggerRef: github-pull-request
-    # Shared workspace packages this component BUNDLES. Declared so a change
-    # to one marks this component changed and redeploys it — without the
-    # edge, `orun plan --changed` keys on `path:` alone and a worker can run
-    # a months-old copy of a package that has since changed underneath it.
+    # The schema before the code that reads it, whenever both change at once.
+    # Said here, because an edge through another component holds only while
+    # that one is in the plan too.
+    - component: db-migrate
+      mode: enforced
+      modeRules:
+        - mode: advisory
+          when:
+            triggerRef: github-pull-request
+    # Shared workspace packages this component BUNDLES. `input: true` makes a
+    # change to one select this component and redeploy it. An edge without it
+    # only orders deploys, and the component would go on running the copy it was
+    # built with (tooling/ci/check-inputs.mjs fails the plan on a missing one).
     - component: contracts
+      input: true
     - component: db
+      input: true
   # Runtime secrets, wire-now-seed-later: best-effort references —
   # an unseeded key is skipped at resolve (and by secrets-live), so
   # this block is inert until the value is stored in orun secrets.
   optionalSecretEnv:
     SECRET_ENCRYPTION_KEY: "secret://lumen/lumen/{{ .environment }}/SECRET_ENCRYPTION_KEY"
 
+  # What writes its Wrangler file at deploy time.
+  change:
+    inputs: ["tooling/wire/**"]
   subscribe:
     environments:
       - name: dev
@@ -104,7 +118,8 @@ spec:
     wiringFixture: wiring.fixture.json
     installCommand: pnpm install --frozen-lockfile
     buildCommand: pnpm exec turbo run build --filter=@saas/config-worker
-    typecheckCommand: pnpm exec turbo run typecheck --filter=@saas/config-worker
+    # On a pull request it also has Wrangler check the stage and prod settings.
+    typecheckCommand: pnpm exec turbo run typecheck --filter=@saas/config-worker && node ../../tooling/ci/dry-run.mjs
     dryRunCommand: pnpm exec wrangler deploy --dry-run --config wrangler.jsonc --env prod
     deployCommand: pnpm exec wrangler deploy --config wrangler.jsonc --env prod
     # Safety net: ensure the secrets-at-rest encryption key exists on every

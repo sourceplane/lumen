@@ -165,6 +165,9 @@ manual prerequisites.
 3. Orun discovers it automatically on the next plan (`discovery.roots` covers
    `apps/`, `infra/`, `packages/`, `tests/`). Validate with
    `orun validate --intent intent.yaml`.
+4. Put every workspace package from its `package.json` in `dependsOn` with
+   `input: true`, so that a change to the package deploys the component. The plan
+   refuses a missing one (`tooling/ci/check-inputs.mjs`).
 
 See `specs/core/orun-golden-path.md` for the intent/component/composition layer
 rules before changing CI, infra, or `intent.yaml`.

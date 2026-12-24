@@ -56,7 +56,7 @@ WAS = {
     "01-scaffold": ["ai-deployment", "ai-operations", "github-workflows", "rebrand-values", "root-gitignore",
                     "root-intent", "root-package-json",
                     "root-pnpm-lock", "root-pnpm-workspace", "root-readme", "root-turbo",
-                    "tooling-deploy", "tooling-eslint", "tooling-tsconfig", "tooling-wire"],
+                    "tooling-ci", "tooling-deploy", "tooling-eslint", "tooling-tsconfig", "tooling-wire"],
     "02-foundation": ["cli", "contracts", "contracts-tests", "db", "db-tests",
                       "notifications-client", "notifications-client-tests", "policy-engine",
                       "policy-engine-tests", "sdk", "shared", "testing", "webhook-verifier"],
