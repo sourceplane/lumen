@@ -1,6 +1,6 @@
 # @saas/web-console-next
 
-Next.js 15 + [opennextjs/cloudflare](https://github.com/opennextjs/opennextjs-cloudflare) delivery of the Lumen web console.
+Next.js 16 + [opennextjs/cloudflare](https://github.com/opennextjs/opennextjs-cloudflare) delivery of the Lumen web console.
 
 Wired against the same `@saas/contracts` typed envelope as `apps/web-console`,
 deployed via the same `cloudflare-pages-turbo` orun composition (with
@@ -33,7 +33,7 @@ needed.
 
 ## Parity vs. apps/web-console
 
-| Surface                     | web-console (Vite) | web-console-next (Next 15) |
+| Surface                     | web-console (Vite) | web-console-next (Next 16) |
 |-----------------------------|--------------------|----------------------------|
 | Login (email-code)          | ✅ inline form     | ✅ Zod form + tabs         |
 | Login (bearer token paste)  | ✅                 | ✅                         |
@@ -64,7 +64,7 @@ needed.
 
 ## Notable design choices
 
-- **Tailwind 3.4 + Next 15.0 stable** rather than Tailwind v4-beta + Next 15 alpha (risk reduction).
+- **Tailwind 3.4** rather than Tailwind 4 (risk reduction).
 - **Design system co-located** in `src/components/ui/`; promoting to `packages/ui` is a future task.
 - **URL is the source of truth for scope**: `/orgs/[orgSlug]/projects/[projectSlug]/environments/[envSlug]`. We never cache scope in storage so cross-tab tenant isolation is enforced.
 - **Per-target `ApiClient` instance** constructed by `SessionProvider`, not a module singleton.

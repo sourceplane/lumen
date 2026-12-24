@@ -4,10 +4,11 @@ import { redirect } from "next/navigation";
  * Compatibility redirect for deep links to a specific webhook endpoint, which
  * now lives under the Settings surface.
  */
-export default function LegacyWebhookEndpointRedirect({
+export default async function LegacyWebhookEndpointRedirect({
   params,
 }: {
-  params: { orgSlug: string; endpointId: string };
+  params: Promise<{ orgSlug: string; endpointId: string }>;
 }) {
-  redirect(`/orgs/${params.orgSlug}/settings/webhooks/${params.endpointId}`);
+  const { orgSlug, endpointId } = await params;
+  redirect(`/orgs/${orgSlug}/settings/webhooks/${endpointId}`);
 }

@@ -37,6 +37,6 @@ below at build time.
 - **projects-worker-tests**
 - **sdk** — Runtime-agnostic TypeScript SDK for the Lumen control plane API
 - **testing**
-- **web-console-next** — Next.js 15 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
+- **web-console-next** — Next.js 16 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
 - **web-console-next-tests**
 - **webhooks-worker** — Cloudflare Worker for webhook endpoint, subscription, and delivery-attempt management

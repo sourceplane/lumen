@@ -178,6 +178,17 @@ async function pin() {
 }
 
 function turboBuild(root) {
+  // The pipeline gives each job its own copy of the repository, with
+  // node_modules linked to the one install the runner shares. Next.js leaves
+  // files outside the copy out of its standalone output, which with a linked
+  // node_modules is all of them, and OpenNext then fails on what it cannot
+  // find. So the copy gets an install of its own, from the store the runner has
+  // just filled.
+  const modules = path.join(root, "node_modules");
+  if (fs.lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) {
+    fs.unlinkSync(modules);
+    execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], { cwd: root, stdio: "inherit" });
+  }
   execFileSync("pnpm", ["exec", "turbo", "run", "build", "--filter=@saas/web-console-next"], { cwd: root, stdio: "inherit" });
 }
 

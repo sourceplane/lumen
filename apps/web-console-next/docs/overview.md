@@ -1,6 +1,6 @@
 # web-console-next
 
-Next.js 15 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
+Next.js 16 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
 
 The lumen console UI — Next.js compiled to a Cloudflare Worker with
 Static Assets, configured against the API edge. Public at

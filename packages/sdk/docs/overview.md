@@ -8,4 +8,4 @@ below at build time.
 ## Depended on by
 
 - **cli** — First-class TypeScript CLI for the Lumen control plane API
-- **web-console-next** — Next.js 15 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
+- **web-console-next** — Next.js 16 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)

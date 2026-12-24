@@ -7,7 +7,7 @@ verify-only and provisions nothing).
 
 ## Depends on
 
-- **web-console-next** — Next.js 15 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
+- **web-console-next** — Next.js 16 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
 
 ## Depended on by
 
