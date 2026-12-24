@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# The two things a bootstrap turns off in intent.yaml and puts back —
-# `prod.promotion` (tooling/bootstrap/promotion.mjs) and dev's push-to-main
-# activation (tooling/bootstrap/dev-lanes.mjs) — must each defer, be
-# idempotent both ways, leave a parseable intent while deferred, and restore
+# What a bootstrap turns off in intent.yaml and puts back — `prod.promotion`
+# (tooling/bootstrap/promotion.mjs) — must defer, be idempotent both ways, leave a parseable intent while deferred, and restore
 # the file BYTE-FOR-BYTE: a restore that reproduced the block by hand would
 # be a second place the intent is authored.
 set -euo pipefail
@@ -15,7 +13,7 @@ bad() { echo "   ✕  $1" >&2; fail=1; }
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 cp "$root/intent.yaml" "$tmp/intent.yaml"
 
-for tool in promotion dev-lanes; do
+for tool in promotion; do
   f="$tmp/intent.yaml"; cp "$root/intent.yaml" "$f"
   echo "── $tool.mjs"
   node "$root/tooling/bootstrap/$tool.mjs" --check --file "$f" | grep -q -E 'enforced|active' && ok "starts enforced/active" || bad "starts enforced/active"
@@ -30,21 +28,20 @@ for tool in promotion dev-lanes; do
   cmp -s "$f" "$root/intent.yaml" && ok "a second --restore changes nothing" || bad "a second --restore changes nothing"
 done
 
-echo "── what each deferral means to a push-to-main plan"
-f="$tmp/intent.yaml"; cp "$root/intent.yaml" "$f"
-node "$root/tooling/bootstrap/dev-lanes.mjs" --defer --file "$f" >/dev/null
-python3 - "$f" <<'PY' && ok "dev is no longer activated by github-push-main while deferred" || bad "dev is no longer activated by github-push-main while deferred"
-import sys, yaml
-d = yaml.safe_load(open(sys.argv[1]))
-refs = d["environments"]["dev"]["activation"]["triggerRefs"]
-assert "github-push-main" not in refs and "github-pull-request" in refs, refs
-PY
+echo "── what the deferral means to a push-to-main plan"
 f="$tmp/intent.yaml"; cp "$root/intent.yaml" "$f"
 node "$root/tooling/bootstrap/promotion.mjs" --defer --file "$f" >/dev/null
 python3 - "$f" <<'PY' && ok "prod has no promotion gate while deferred" || bad "prod has no promotion gate while deferred"
 import sys, yaml
 d = yaml.safe_load(open(sys.argv[1]))
 assert "promotion" not in d["environments"]["prod"], d["environments"]["prod"].keys()
+PY
+
+echo "── dev verifies pull requests, and never repeats it on main"
+python3 - "$root/intent.yaml" <<'PY' && ok "dev is activated by github-pull-request alone" || bad "dev is activated by github-pull-request alone"
+import sys, yaml
+refs = yaml.safe_load(open(sys.argv[1]))["environments"]["dev"]["activation"]["triggerRefs"]
+assert "github-push-main" not in refs and "github-pull-request" in refs, refs
 PY
 
 if [ "$fail" -ne 0 ]; then echo "bootstrap-defer.test.sh: failure(s)" >&2; exit 1; fi

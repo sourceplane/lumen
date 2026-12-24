@@ -43,6 +43,10 @@ is what deploys it.
   the way `operations.md` shows.
 - A new component is a directory under `apps/`, `packages/`, `infra/` or
   `tests/` with a `component.yaml`; Orun discovers it on the next plan.
+- What a component contains, it declares: every workspace package in its
+  `package.json` is in its `dependsOn` with `input: true`. Without that line the
+  edge only orders deploys, and a change to the package leaves the service on its
+  old copy. The plan refuses a missing one (`tooling/ci/check-inputs.mjs`).
 - Secrets are never committed. Provider credentials are brokered per run;
   runtime secrets are set with `orun secrets set`.
 
@@ -54,8 +58,9 @@ is what deploys it.
   reads it.
 - `ai/context/deployment.md`, and the README between the `08-docs` markers:
   both are regenerated, and hand edits are overwritten.
-- `.github/workflows/ci.yml` beyond its version pins. CI runs `orun plan` and
-  `orun run`, never pnpm, Wrangler or Terraform directly.
+- `.github/workflows/ci.yml` beyond its version pins. CI runs `orun plan`,
+  `orun run` and the scripts in `tooling/ci`, never pnpm, Wrangler or Terraform
+  directly.
 - `pnpm-lock.yaml` by hand — run `pnpm install`.
 - A worker's `wrangler.jsonc` where a `wrangler.template.jsonc` sits beside
   it: edit the template; the render is gitignored.

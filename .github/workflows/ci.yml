@@ -65,6 +65,9 @@ jobs:
             echo "::error title=Orun workspace unset::intent.yaml names no Orun workspace (ws_SET_ME). The build that created this repository resolved none. Set execution.state.workspace to your workspace id (orun cloud link, or the console's Git Repos), and re-run." >&2
             exit 1
           fi
+      # A component that does not declare what it contains would be left behind by
+      # a change to it, with every check green. So nothing is planned from one.
+      - run: node tooling/ci/check-inputs.mjs
       - uses: sourceplane/orun-action@v1.2.0
         with:
           version: v2.89.0
@@ -88,9 +91,31 @@ jobs:
           # about what decided the plan.
           if [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
             plan_args+=(--changed)
+
+            # The lockfile belongs to no component. Where it changed, the packages
+            # whose libraries changed with it count as changed too.
+            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+              head=$(jq -r .pull_request.head.sha "$GITHUB_EVENT_PATH")
+              base=$(git merge-base "$(jq -r .pull_request.base.sha "$GITHUB_EVENT_PATH")" "$head")
+            else
+              head=$GITHUB_SHA
+              base=$(jq -r .before "$GITHUB_EVENT_PATH")
+            fi
+            # The first push of a branch has nothing before it.
+            if git cat-file -e "$base:pnpm-lock.yaml" 2>/dev/null && ! git diff --quiet "$base" "$head" -- pnpm-lock.yaml; then
+              git show "$base:pnpm-lock.yaml" > "$RUNNER_TEMP/before.yaml"
+              git show "$head:pnpm-lock.yaml" > "$RUNNER_TEMP/after.yaml"
+              reached=$(node tooling/ci/lockfile-reach.mjs "$RUNNER_TEMP/before.yaml" "$RUNNER_TEMP/after.yaml")
+              printf 'the lockfile change reaches:\n%s\n' "${reached:-nothing}"
+              plan_args+=(--files "$({ git diff --name-only --no-renames "$base" "$head"; echo "$reached"; } | sed '/^$/d' | paste -sd, -)")
+            fi
           fi
 
           orun plan "${plan_args[@]}"
+
+          # ONE VERIFY PER PULL REQUEST: what dev verifies, stage and prod do not
+          # verify again. The script says what stays, and why nothing is lost.
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then node tooling/ci/pull-request-lanes.mjs plan.json; fi
       # One matrix entry per LANE (execution.lanes in intent.yaml). A plan
       # without lanes gets one per job, exactly the old matrix, and
       # `orun run --lane <job id>` on it is `--job <job id>`.

@@ -13,13 +13,19 @@ spec:
   lifecycle: production
   owner: platform
   domain: starter-shared
+  # What is built into it: a change there is a change here.
+  dependsOn:
+    - component: contracts
+      input: true
+  # Its libraries too: tooling/ci/lockfile-reach.mjs says which packages a
+  # change to the lockfile reaches.
+  change:
+    inputs: ["tooling/tsconfig/**"]
+  # Checked once, in dev. It deploys nowhere, so it has no stage or prod lane:
+  # those only installed the workspace and looked for a package.json.
   subscribe:
     environments:
       - name: dev
-        profile: quick-check
-      - name: stage
-        profile: quick-check
-      - name: prod
         profile: quick-check
   parameters:
     nodeVersion: "22"

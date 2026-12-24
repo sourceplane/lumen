@@ -145,7 +145,8 @@ environments:
     activation:
       triggerRefs:
         - github-pull-request
-        - github-push-main
+        # Not on pushes to main: the pull request already verified the same
+        # tree, and every lane here costs a runner minute for no new answer.
         - local-development
     parameterDefaults:
       terraform:
