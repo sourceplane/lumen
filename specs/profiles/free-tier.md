@@ -35,7 +35,7 @@ Measured against the [Workers limits][limits] and [pricing][pricing] docs.
 | Cron triggers **per account** | 5 | 250 | No longer — 3 jobs × 2 envs was 6, then 3 on prod only; now 0 (alarms) |
 | Subrequests per invocation | 50 | 10,000 | Yes — one outbound fetch per delivery; each binding hop also spends one |
 | Requests | 100k/day, then error 1027 | unmetered | No — ~4.3k/day of crons at 1/min |
-| Worker size | 3 MB gzip | 10 MB | **Only for the console** — 1880 KiB gzipped, 61% of the cap. Domain workers are 27–40 KiB |
+| Worker size | 3 MB gzip | 10 MB | **Only for the console** — 985 KiB gzipped, 32% of the cap. Domain workers are 27–40 KiB |
 | Hyperdrive | 10 configs, ~20 conns | 25, ~100 | No — the fleet uses one per env |
 | Durable Objects | SQLite-backed only | + KV-backed | No — `RATE_LIMITER_DO` is SQLite-backed |
 | Queues | 10k ops/day | 1M/mo | Not used |
@@ -310,12 +310,13 @@ the trigger that took the account to 6.
 ### The console bundle
 
 The console is the one worker in the fleet whose size is a live constraint.
-Measured with `wrangler deploy --dry-run`:
+Measured with `wrangler deploy --dry-run`, the first two on Next.js 15.0:
 
 | | gzipped | % of the 3 MB cap |
 |---|---|---|
 | Unminified | 2296 KiB | 75% |
-| **With `minify: true`** | **1880 KiB** | **61%** |
+| With `minify: true` | 1880 KiB | 61% |
+| **With `minify: true`, on Next.js 16.5** | **985 KiB** | **32%** |
 
 Minify was worth 416 KiB — 18% — and it was the one config the fleet-wide
 minify pass missed, because `apps/web-console-next/wrangler.jsonc` carried no

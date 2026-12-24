@@ -41,7 +41,7 @@ const FREE_PLAN_LIMIT_KIB = 3 * 1024;
  * warning — the failure mode this whole profile exists to avoid. The gap
  * between budget and cap is the room to notice and react.
  *
- * Measured at 1880 KiB with `minify: true` (2296 KiB without).
+ * Measured at 985 KiB with `minify: true` on Next.js 16.5 (1880 KiB on 15.0).
  */
 const BUDGET_KIB = 2400;
 
