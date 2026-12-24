@@ -22,4 +22,4 @@ environment (`stage`, `prod`; `dev` is verify-only). Public entry point: `https:
 
 ## Depended on by
 
-- **web-console-next** — Next.js 15 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)
+- **web-console-next** — Next.js 16 + opennextjs/cloudflare delivery of the Lumen web console (per-environment, Workers + Static Assets)

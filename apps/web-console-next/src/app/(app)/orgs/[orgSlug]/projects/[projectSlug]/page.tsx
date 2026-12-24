@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 
-export default function ProjectRoot({
+export default async function ProjectRoot({
   params,
 }: {
-  params: { orgSlug: string; projectSlug: string };
+  params: Promise<{ orgSlug: string; projectSlug: string }>;
 }) {
-  redirect(`/orgs/${params.orgSlug}/projects/${params.projectSlug}/environments`);
+  const { orgSlug, projectSlug } = await params;
+  redirect(`/orgs/${orgSlug}/projects/${projectSlug}/environments`);
 }

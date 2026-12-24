@@ -13,10 +13,16 @@ spec:
   lifecycle: production
   owner: platform
   domain: starter-tests
+  # The suite runs whenever what it tests changes, not only when it does.
+  change:
+    inputs:
+      - "apps/web-console-next/**"
+      - "packages/contracts/**"
+      - "packages/sdk/**"
   subscribe:
     environments:
       - name: dev
-        profile: quick-check
+        profile: verify
   parameters:
     nodeVersion: "20"
     pnpmVersion: "10.12.1"

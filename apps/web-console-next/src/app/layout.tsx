@@ -43,7 +43,7 @@ export const viewport: Viewport = {
 
 // The whole console is session-authenticated and renders nothing of value
 // statically — the root Providers tree (SessionProvider, theme, CommandPalette)
-// is fully client-only and trips Next.js 15's static export with
+// is fully client-only and trips Next.js's static export with
 // `TypeError: Cannot read properties of undefined (reading 'url')` inside
 // useMemo on every route including /_not-found. Opt the entire app out of
 // static prerender at the root; per-route fixes don't help because the

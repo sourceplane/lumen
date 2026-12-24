@@ -11,6 +11,8 @@ const nextConfig = {
   // import specifiers that resolve to the sibling `.ts` source. Next's
   // webpack pipeline does not perform that pairing for source-mode workspace
   // deps, so register an extension alias and run the package through SWC.
+  // This is why the build passes `--webpack`: Next 16 builds with Turbopack
+  // unless told otherwise, and Turbopack has no such alias.
   transpilePackages: ["@saas/sdk"],
   webpack(config) {
     config.resolve = config.resolve || {};
@@ -30,11 +32,6 @@ const nextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../.."),
   typescript: {
     ignoreBuildErrors: false,
-  },
-  eslint: {
-    // Lint runs separately via `pnpm lint`. Skip during `next build` to keep
-    // the build deterministic across Node/ESLint flat-config quirks.
-    ignoreDuringBuilds: true,
   },
   env: {
     NEXT_PUBLIC_DEPLOY_ENV: process.env.NEXT_PUBLIC_DEPLOY_ENV ?? "",

@@ -4,16 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3001",
-    "build": "next build && opennextjs-cloudflare build --skipBuild --skipWranglerConfigCheck && node scripts/check-worker-size.mjs",
+    "dev": "next dev --webpack -p 3001",
+    "build": "next build --webpack && opennextjs-cloudflare build --skipBuild --skipWranglerConfigCheck && node scripts/check-worker-size.mjs && node scripts/check-console-answers.mjs",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
-    "@opennextjs/aws": "3.6.2",
-    "@opennextjs/cloudflare": "1.0.4",
+    "@opennextjs/aws": "4.3.1",
+    "@opennextjs/cloudflare": "1.21.2",
     "@polar-sh/checkout": "^0.3.0",
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-dropdown-menu": "^2.1.2",
@@ -30,10 +30,10 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.0.4",
     "lucide-react": "^0.460.0",
-    "next": "15.0.3",
+    "next": "16.5.3",
     "next-themes": "^0.4.3",
-    "react": "19.0.0-rc-66855b96-20241106",
-    "react-dom": "19.0.0-rc-66855b96-20241106",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-hook-form": "^7.53.2",
     "tailwind-merge": "^2.5.4",
     "zod": "^3.23.8"
@@ -42,14 +42,13 @@
     "@saas/eslint-config": "workspace:*",
     "@saas/tsconfig": "workspace:*",
     "@types/node": "^22.9.0",
-    "@types/react": "npm:types-react@19.0.0-rc.1",
-    "@types/react-dom": "npm:types-react-dom@19.0.0-rc.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^9.27.0",
-    "eslint-config-next": "15.0.3",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.14",
     "typescript": "^5.8.3",
-    "wrangler": "^4.14.0"
+    "wrangler": "^4.175.0"
   }
 }
